@@ -24,7 +24,7 @@ class BuildContractTests(unittest.TestCase):
         self.assertIn("UPSTREAM_SOURCE=/src node --test /tmp/unraid-tests/*.test.cjs", dockerfile)
         checksum = dockerfile.index("sha256sum -c -")
         extract = dockerfile.index("dpkg-deb --fsys-tarfile /tmp/chatgpt.deb")
-        integration = dockerfile.index("OFFICIAL_ASAR=/tmp/official-contract/usr/lib/chatgpt/resources/app.asar")
+        integration = dockerfile.index("OFFICIAL_ASAR=/tmp/official-contract/usr/lib/chatgpt/resources/webview.asar")
         build = dockerfile.index("UPSTREAM_DEB=/tmp/chatgpt.deb make build-app")
         self.assertLess(checksum, extract)
         self.assertLess(extract, integration)
