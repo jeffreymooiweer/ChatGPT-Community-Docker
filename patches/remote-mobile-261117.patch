@@ -1,15 +1,38 @@
 diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remote-mobile-control/patch.js
-index b2b33aae..d3aaab57 100644
 --- a/linux-features/remote-mobile-control/patch.js
 +++ b/linux-features/remote-mobile-control/patch.js
-@@ -588,34 +588,54 @@ function validateLinuxRemoteControlAutoConnectContract(extractedDir) {
+@@ -591,34 +591,69 @@
    return { matched: true, changed: false };
  }
-
+ 
 -function matchesLinuxRemoteControlLoadGateContract(source) {
 -  return [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)].length +
 -    [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED)].length +
 -    [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE)].length === 1;
+-}
+-
+-const REMOTE_CONTROL_CONFIG_FALLBACK =
+-  /function ([A-Za-z_$][\w$]*)\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\{if\(!0===\2\?\.\["features\.remote_connections"\]\)return!0;let ([A-Za-z_$][\w$]*)=\2\?\.features;return null==\4\|\|"object"!=typeof \4\|\|Array\.isArray\(\4\)\?\3:Object\.getOwnPropertyDescriptor\(\4,"remote_connections"\)\?\.value===!0\|\|\3\}/gu;
+-
+-function applyLinuxRemoteControlLoadGatePatch(source) {
+-  const pristine = [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)];
+-  const patched = [
+-    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED),
+-    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE),
+-  ];
+-  const markers = source.split(REMOTE_CONTROL_LOAD_GATE_MARKER).length - 1;
+-  const configFallbacks = [...source.matchAll(REMOTE_CONTROL_CONFIG_FALLBACK)];
+-  if (pristine.length === 0 && patched.length === 0 && markers === 0 && configFallbacks.length === 1) {
+-    return source.replace(
+-      REMOTE_CONTROL_CONFIG_FALLBACK,
+-      (match) => match.replace(
+-        "{if(",
+-        `{if("undefined"!=typeof navigator&&navigator.userAgent.includes("Linux"))return!0;/*${REMOTE_CONTROL_LOAD_GATE_MARKER}*/if(`,
+-      ),
+-    );
+-  }
+-  if (pristine.length === 0 && patched.length === 0 && markers === 1 &&
+-      source.includes('navigator.userAgent.includes("Linux"))return!0;')) return source;
 +// The signed bundle exports the loader hook beside a module-local gate ID.
 +// Every rspack copy must retain its own binding and Linux-only helper.
 +function currentRemoteControlLoadGateContract(source) {
@@ -40,28 +63,31 @@ index b2b33aae..d3aaab57 100644
 +  if (!new RegExp(`(?:var |,)${escapeRegExp(importName)}=${escapeRegExp(owner.require)}\\("[^"\\n]+"\\)`, "u").test(body)) return null;
 +  const replacement = `${prefix}(){return ${REMOTE_CONTROL_LOAD_GATE_MARKER}()||(0,${hook})(${declaration.groups.gate});${helper}}`;
 +  return { index: owner.bodyStart + match.index, length: match[0].length, replacement, patched: enabled != null };
- }
-
--const REMOTE_CONTROL_CONFIG_FALLBACK =
--  /function ([A-Za-z_$][\w$]*)\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\{if\(!0===\2\?\.\["features\.remote_connections"\]\)return!0;let ([A-Za-z_$][\w$]*)=\2\?\.features;return null==\4\|\|"object"!=typeof \4\|\|Array\.isArray\(\4\)\?\3:Object\.getOwnPropertyDescriptor\(\4,"remote_connections"\)\?\.value===!0\|\|\3\}/gu;
--
- function applyLinuxRemoteControlLoadGatePatch(source) {
++}
++
++const REMOTE_CONTROL_CONFIG_FALLBACK =
++  /function ([A-Za-z_$][\w$]*)\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\{if\(!0===\2\?\.\["features\.remote_connections"\]\)return!0;let ([A-Za-z_$][\w$]*)=\2\?\.features;return null==\4\|\|"object"!=typeof \4\|\|Array\.isArray\(\4\)\?\3:Object\.getOwnPropertyDescriptor\(\4,"remote_connections"\)\?\.value===!0\|\|\3\}/gu;
++
++function applyLinuxRemoteControlLoadGatePatch(source) {
 +  const current = currentRemoteControlLoadGateContract(source);
-   const pristine = [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)];
-   const patched = [
-     ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED),
-     ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE),
-   ];
-   const markers = source.split(REMOTE_CONTROL_LOAD_GATE_MARKER).length - 1;
--  const configFallbacks = [...source.matchAll(REMOTE_CONTROL_CONFIG_FALLBACK)];
--  if (pristine.length === 0 && patched.length === 0 && markers === 0 && configFallbacks.length === 1) {
--    return source.replace(
--      REMOTE_CONTROL_CONFIG_FALLBACK,
--      (match) => match.replace(
--        "{if(",
--        `{if("undefined"!=typeof navigator&&navigator.userAgent.includes("Linux"))return!0;/*${REMOTE_CONTROL_LOAD_GATE_MARKER}*/if(`,
--      ),
--    );
++  const pristine = [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)];
++  const patched = [
++    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED),
++    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE),
++  ];
++  const markers = source.split(REMOTE_CONTROL_LOAD_GATE_MARKER).length - 1;
++  const configFallbacks = [...source.matchAll(REMOTE_CONTROL_CONFIG_FALLBACK)];
++  if (pristine.length === 0 && patched.length === 0 && markers === 0 && configFallbacks.length === 1) {
++    return source.replace(
++      REMOTE_CONTROL_CONFIG_FALLBACK,
++      (match) => match.replace(
++        "{if(",
++        `{if("undefined"!=typeof navigator&&navigator.userAgent.includes("Linux"))return!0;/*${REMOTE_CONTROL_LOAD_GATE_MARKER}*/if(`,
++      ),
++    );
++  }
++  if (pristine.length === 0 && patched.length === 0 && markers === 1 &&
++      source.includes('navigator.userAgent.includes("Linux"))return!0;')) return source;
 +  if (/(?:let|const) [A-Za-z_$][\w$]*="1042620455"(?=[,;])/u.test(source)) {
 +    if (current == null || pristine.length !== 0 || patched.length !== 0) {
 +      console.warn("WARN: Could not find unique remote-control loader rollout gate - skipping Linux remote-control load gate patch");
@@ -69,22 +95,23 @@ index b2b33aae..d3aaab57 100644
 +    }
 +    if (current.patched) return source;
 +    return source.slice(0, current.index) + current.replacement + source.slice(current.index + current.length);
-   }
--  if (pristine.length === 0 && patched.length === 0 && markers === 1 &&
--      source.includes('navigator.userAgent.includes("Linux"))return!0;')) return source;
++  }
    if (pristine.length === 0 && patched.length === 1 && markers === 2) return source;
    if (pristine.length !== 1 || patched.length !== 0 || markers !== 0) {
      console.warn("WARN: Could not find unique remote-control loader rollout gate - skipping Linux remote-control load gate patch");
-@@ -726,14 +746,18 @@ function applyLinuxRemoteControlVisibilityPatch(source) {
+@@ -729,13 +764,17 @@
  }
-
+ 
  function replaceLinuxRemoteControlCopy(source) {
 -  let patched = source;
-   let changed = false;
+-  let changed = false;
 -  for (const [macCopy, linuxCopy] of REMOTE_CONTROL_LINUX_COPY_REPLACEMENTS) {
 -    if (patched.includes(macCopy)) {
 -      patched = patched.split(macCopy).join(linuxCopy);
 -      changed = true;
+-    }
+-  }
++  let changed = false;
 +  // Only feature-owned i18n messages are eligible; other text in a shared
 +  // chunk, including meeting audio disclosures, must remain untouched.
 +  const message = /id:"(?:settings\.remote(?:Control)?Connections|codexMobile\.setup(?:Dialog|Page))\.[^"]+",defaultMessage:"(?:\\.|[^"\\])*"(?:,description:"(?:\\.|[^"\\])*")?/gu;
@@ -92,134 +119,58 @@ index b2b33aae..d3aaab57 100644
 +    let replacement = descriptor;
 +    for (const [macCopy, linuxCopy] of REMOTE_CONTROL_LINUX_COPY_REPLACEMENTS) {
 +      replacement = replacement.split(macCopy).join(linuxCopy);
-     }
--  }
++    }
 +    changed ||= replacement !== descriptor;
 +    return replacement;
 +  });
    return { patched, changed };
  }
-
-@@ -766,23 +790,104 @@ function applyLinuxRemoteControlSettingsUxPatch(source) {
-   return patched;
+@@ -762,13 +801,36 @@
+   return hasMarker ? patched : `/*${REMOTE_CONTROL_COPY_MARKER}*/${patched}`;
  }
-
-+// The current settings page imports the hide-gate ID from the shared search
-+// module. Patch only its two negated consumers, preserving visibility and
-+// account authorization before the outbound entry can be shown.
-+function applyCurrentRemoteControlOutboundTabGatePatch(source) {
+ 
+ function applyLinuxRemoteControlSettingsUxPatch(source) {
+-  let patched = replaceLinuxRemoteControlCopy(source).patched;
+-  patched = applyLinuxRemoteControlOutboundTabGatePatch(patched);
+-  patched = applyLinuxRemoteControlOutboundSettingsGatePatch(patched);
+-
+-  return patched;
++  const copied = replaceLinuxRemoteControlCopy(source).patched;
++  // The current signed settings chunk contains both the imported tab-list
++  // gate and the local panel gate. Keep their changes atomic.
++  if (!source.includes('"access-other-devices"') || !source.includes('"settings.remoteConnections.refresh"')) {
++    return applyLinuxRemoteControlOutboundSettingsGatePatch(applyLinuxRemoteControlOutboundTabGatePatch(copied));
++  }
 +  const fail = () => {
-+    console.warn("WARN: Could not find complete remote-control outbound tab contracts - skipping Linux outbound tab gate patch");
++    console.warn("WARN: Could not find complete remote-control outbound settings contracts");
 +    return source;
 +  };
-+  if (/[A-Za-z_$][\w$]*=\(0,[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*\)\("782640499"\)/u.test(source)) return fail();
-+  const declarations = [...source.matchAll(/(?:let|const) (?<gate>[A-Za-z_$][\w$]*)="782640499"(?=[,;])/gu)];
-+  if (declarations.length !== 1) return fail();
-+  const declaration = declarations[0];
-+  const owner = moduleFactoryAt(source, declaration.index);
-+  if (owner?.require == null || owner.exports == null) return fail();
-+  const body = source.slice(owner.bodyStart, owner.end);
-+  if (!body.includes('"settings.remoteConnections.tabs.accessOtherDevices"') ||
-+      !body.includes("remoteControlConnectionsState:") || !body.includes("slingshotEnabled:")) return fail();
-+  const gate = escapeRegExp(declaration.groups.gate);
-+  const exported = [...body.matchAll(new RegExp(
-+    `${escapeRegExp(owner.require)}\\.d\\(${escapeRegExp(owner.exports)},\\{\\},\\{(?<entries>[^{}]+)\\}\\)`, "gu",
-+  ))];
-+  if (exported.length !== 1) return fail();
-+  const exports = [...exported[0].groups.entries.matchAll(new RegExp(`(?:^|,)(?<name>${DEVICE_KEY_IDENT}):${gate}(?=,|$)`, "gu"))];
-+  if (exports.length !== 1) return fail();
-+  const marker = `/*${REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER}*/`;
-+  const linux = 'typeof navigator!=`undefined`&&navigator.userAgent.includes(`Linux`)';
-+  const prefix = escapeRegExp(`${marker}(${linux}||`);
-+  const searchPattern = new RegExp(
-+    `(?<allowed>${DEVICE_KEY_IDENT})&&(?<patched>${prefix})?` +
-+      `(?<condition>!(?<get>${DEVICE_KEY_IDENT})\\(${DEVICE_KEY_IDENT}\\.${DEVICE_KEY_IDENT},${gate}\\))` +
-+      `(?<close>\\))?&&${DEVICE_KEY_IDENT}\\.push\\(${DEVICE_KEY_IDENT}\\("access-other-devices",${DEVICE_KEY_IDENT}\\)\\)`,
-+    "gu",
-+  );
-+  const search = [...body.matchAll(searchPattern)];
-+  if (search.length !== 1 || (search[0].groups.patched == null) !== (search[0].groups.close == null)) return fail();
-+  const searchMatch = search[0];
-+  const visible = new RegExp(
-+    `${escapeRegExp(searchMatch.groups.allowed)}=null!=(${DEVICE_KEY_IDENT})&&\\(0,${DEVICE_KEY_IDENT}\\.${DEVICE_KEY_IDENT}\\)` +
-+      `\\(\\{remoteControlConnectionsState:\\1,slingshotEnabled:${escapeRegExp(searchMatch.groups.get)}\\(${DEVICE_KEY_IDENT}\\.${DEVICE_KEY_IDENT},${DEVICE_KEY_IDENT}\\.${DEVICE_KEY_IDENT}\\)\\}\\)`,
-+    "u",
-+  );
-+  if (!visible.test(body)) return fail();
-+  const edits = [{
-+    index: owner.bodyStart + searchMatch.index + searchMatch.groups.allowed.length + 2,
-+    length: searchMatch.groups.condition.length,
-+    replacement: `${marker}(${linux}||${searchMatch.groups.condition})`,
-+    patched: searchMatch.groups.patched != null,
-+  }];
-+  const hookPattern = new RegExp(
-+    `(?<value>${DEVICE_KEY_IDENT})=\\(0,${DEVICE_KEY_IDENT}\\.${DEVICE_KEY_IDENT}\\)` +
-+      `\\((?<binding>${DEVICE_KEY_IDENT})\\.${escapeRegExp(exports[0].groups.name)}\\)`,
-+    "gu",
-+  );
-+  const hooks = [...source.matchAll(hookPattern)].filter((hook) => {
-+    const consumer = moduleFactoryAt(source, hook.index);
-+    if (consumer?.require == null) return false;
-+    return new RegExp(
-+      `(?:var |,)${escapeRegExp(hook.groups.binding)}=${escapeRegExp(consumer.require)}\\(${escapeRegExp(JSON.stringify(owner.id))}\\)`, "u",
-+    ).test(source.slice(consumer.bodyStart, consumer.end));
-+  });
-+  const hasPanel = source.includes('"settings.remoteConnections.refresh"') && source.includes("showControlOtherDevices:");
-+  if (hooks.length !== (hasPanel ? 1 : 0)) return fail();
-+  for (const hook of hooks) {
-+    const consumer = moduleFactoryAt(source, hook.index);
-+    const consumerBody = source.slice(consumer.bodyStart, consumer.end);
-+    const condition = `!${hook.groups.value}`;
-+    const pattern = new RegExp(
-+      `(?<visible>${DEVICE_KEY_IDENT})=(?<patched>${prefix})?${escapeRegExp(condition)}(?<close>\\))?` +
-+        `(?=,${DEVICE_KEY_IDENT}=null==${DEVICE_KEY_IDENT}[,;])`, "gu",
-+    );
-+    const matches = [...consumerBody.matchAll(pattern)];
-+    if (matches.length !== 1 || (matches[0].groups.patched == null) !== (matches[0].groups.close == null)) return fail();
-+    const match = matches[0];
-+    edits.push({
-+      index: consumer.bodyStart + match.index + match.groups.visible.length + 1,
-+      length: condition.length,
-+      replacement: `${marker}(${linux}||${condition})`,
-+      patched: match.groups.patched != null,
-+    });
++  const tabCount = copied.split(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER).length - 1;
++  const panelCount = copied.split(REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER).length - 1;
++  const applyBoth = (value) => applyLinuxRemoteControlOutboundSettingsGatePatch(applyLinuxRemoteControlOutboundTabGatePatch(value));
++  if (tabCount === 0 && panelCount === 0) {
++    const patched = applyBoth(copied);
++    return patched.split(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER).length === 2 &&
++      patched.split(REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER).length === 2 ? patched : fail();
 +  }
-+  const patchedCount = edits.filter((edit) => edit.patched).length;
-+  const markers = source.split(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER).length - 1;
-+  if (patchedCount === edits.length && markers === edits.length) return source;
-+  if (patchedCount !== 0 || markers !== 0) return fail();
-+  return edits.sort((left, right) => right.index - left.index).reduce(
-+    (patched, edit) => patched.slice(0, edit.index) + edit.replacement + patched.slice(edit.index + edit.length), source,
-+  );
-+}
-+
- function applyLinuxRemoteControlOutboundTabGatePatch(source) {
-+  if (/(?:let|const) [A-Za-z_$][\w$]*="782640499"(?=[,;])/u.test(source)) {
-+    return applyCurrentRemoteControlOutboundTabGatePatch(source);
-+  }
-   if (source.includes(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER)) {
-     return source;
-   }
-
-   const gates = [...source.matchAll(/([A-Za-z_$][\w$]*)=\(0,[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*\)\("782640499"\)/gu)];
--  const currentGate = /(?<state>[A-Za-z_$][\w$]*)&&!?(?<getter>[A-Za-z_$][\w$]*)\((?<gate>[A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*),(?<id>[A-Za-z_$][\w$]*)\)&&(?<items>[A-Za-z_$][\w$]*)\.push\((?<route>[A-Za-z_$][\w$]*)\("access-other-devices",(?<platform>[A-Za-z_$][\w$]*)\)\)/gu;
--  const current = [...source.matchAll(currentGate)].filter((match) =>
--    source.includes(`let ${match.groups.id}="782640499"`),
--  );
--  if (gates.length === 0 && current.length === 1) {
--    const match = current[0];
--    const g = match.groups;
--    return source.slice(0, match.index) +
--      `${g.state}&&/*${REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER}*/(typeof navigator!=\`undefined\`&&navigator.userAgent.includes(\`Linux\`)||!${g.getter}(${g.gate},${g.id}))&&${g.items}.push(${g.route}("access-other-devices",${g.platform}))` +
--      source.slice(match.index + match[0].length);
--  }
-   if (gates.length !== 1) {
-     console.warn("WARN: Could not find unique remote-control outbound tab gate - skipping Linux outbound tab gate patch");
-     return source;
-@@ -852,9 +957,9 @@ function applyLinuxRemoteConnectionsRefreshPatch(source) {
++  if (tabCount !== 1 || panelCount !== 1) return fail();
++  // Reconstruct the pristine gates to validate idempotence.
++  const tick = String.fromCharCode(96);
++  const tabPrefix = '/*' + REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER + '*/(typeof navigator!=' + tick + 'undefined' + tick + '&&navigator.userAgent.includes(' + tick + 'Linux' + tick + ')||';
++  const panelPrefix = '/*' + REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER + '*/(typeof navigator!="undefined"&&navigator.userAgent.includes("Linux")||';
++  const tab = new RegExp(escapeRegExp(tabPrefix) + '(!' + DEVICE_KEY_IDENT + '\\(' + DEVICE_KEY_IDENT + '\\.' + DEVICE_KEY_IDENT + ',' + DEVICE_KEY_IDENT + '\\.' + DEVICE_KEY_IDENT + '\\))\\)', 'gu');
++  const panel = new RegExp(escapeRegExp(panelPrefix) + '(!' + DEVICE_KEY_IDENT + ')\\)', 'gu');
++  const pristine = copied.replace(tab, '$1').replace(panel, '$1');
++  if (pristine.includes(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER) || pristine.includes(REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER)) return fail();
++  return applyBoth(pristine) === copied ? copied : fail();
+ }
+ 
+ // The connections settings tab list adds "Control other devices" only while
+ // the remote-connections hide gate is off. The gate id is imported from the
+@@ -890,9 +952,9 @@
    return source.slice(0, matches[0].index) + replacement + source.slice(matches[0].index + needle.length);
  }
-
+ 
 -// rspack chunks hold many module factories keyed by hashed ids:
 -// `__webpack_modules__={abCd(e,t,n){...},...}`. Returns the body bounds of the
 -// factory that contains `index`, so injected helpers share its module scope.
@@ -229,18 +180,24 @@ index b2b33aae..d3aaab57 100644
  function moduleFactoryAt(source, index) {
    const objectStart = source.indexOf("__webpack_modules__={");
    if (objectStart === -1) return null;
-@@ -867,13 +972,24 @@ function moduleFactoryAt(source, index) {
+@@ -905,13 +967,24 @@
      const open = cursor + match[0].length - 1;
      const end = findMatchingBrace(source, open);
      if (end === -1) return null;
+-    if (index > open && index < end) {
+-      return { bodyStart: open + 1, end, require: (match[2] ?? match[4] ?? "").split(",")[2] ?? null };
+-    }
+-    cursor = end + 1;
+-    if (match[3] != null && source[cursor] === ")") cursor += 1;
+-    if (source[cursor] !== ",") return null;
+-    cursor += 1;
 +    let next = end + 1;
 +    if (match[3] != null) {
 +      if (source[next] !== ")") return null;
 +      next += 1;
 +    }
 +    if (source[next] !== "," && source[next] !== "}") return null;
-     if (index > open && index < end) {
--      return { bodyStart: open + 1, end, require: (match[2] ?? match[4] ?? "").split(",")[2] ?? null };
++    if (index > open && index < end) {
 +      const params = (match[2] ?? match[4] ?? "").split(",");
 +      return {
 +        id: match[1].startsWith('"') ? JSON.parse(match[1]) : match[1],
@@ -249,20 +206,33 @@ index b2b33aae..d3aaab57 100644
 +        exports: params[1] ?? null,
 +        require: params[2] ?? null,
 +      };
-     }
--    cursor = end + 1;
--    if (match[3] != null && source[cursor] === ")") cursor += 1;
--    if (source[cursor] !== ",") return null;
--    cursor += 1;
++    }
 +    if (source[next] !== ",") return null;
 +    cursor = next + 1;
    }
    return null;
  }
-@@ -1121,24 +1237,43 @@ const REMOTE_MOBILE_ACTIVE_STATUS_PATTERN =
+@@ -1159,24 +1232,43 @@
    /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),streamRole:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{return null==\3\?"needs_resume"===\2\?"needs-resume":"read-only":"follower"===\3\.role\?"follower":\4\?\.type==="active"\|\|"inProgress"===\1\?"active":"inactive"\}/gu;
  const REMOTE_MOBILE_HISTORY_STATUS_PATTERN =
    /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),historyAttached:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{return \3\?\4\?\.type==="active"\|\|"inProgress"===\1\?"active":"inactive":"needs_resume"===\2\?"needs-resume":"read-only"\}/gu;
+-
+-// Mobile-started turns on the local host have no stream role yet; report them
+-// as active from the runtime status instead of "needs resume"/"read-only".
+-function applyLinuxRemoteMobileActiveStatusPatch(source) {
+-  const markers = source.split(REMOTE_MOBILE_ACTIVE_STATUS_MARKER).length - 1;
+-  const matches = [...source.matchAll(REMOTE_MOBILE_ACTIVE_STATUS_PATTERN)];
+-  const historyMatches = [...source.matchAll(REMOTE_MOBILE_HISTORY_STATUS_PATTERN)];
+-  if (markers === 0 && matches.length === 0 && historyMatches.length === 1) {
+-    return source.replace(
+-      REMOTE_MOBILE_HISTORY_STATUS_PATTERN,
+-      `function({latestTurnStatus:$1,resumeState:$2,historyAttached:$3,threadRuntimeStatus:$4}){/*${REMOTE_MOBILE_ACTIVE_STATUS_MARKER}*/return $4?.type==="active"||"inProgress"===$1?"active":$3?"inactive":"needs_resume"===$2?"needs-resume":"read-only"}`,
+-    );
+-  }
+-  if (markers === 1 && matches.length === 0) return source;
+-  if (markers !== 0 || matches.length !== 1) {
+-    console.warn("WARN: Could not find unique active-status renderer - skipping remote mobile active-status patch");
+-    return source;
 +const REMOTE_MOBILE_ACTIVE_STATUS_PATCHED_PATTERN =
 +  /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),streamRole:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{\/\*codexLinuxRemoteMobileActiveStatus\*\/return \3\?\.role==="follower"\?"follower":\4\?\.type==="active"\|\|"inProgress"===\1\?"active":null==\3\?"needs_resume"===\2\?"needs-resume":"read-only":"inactive"\}/gu;
 +const REMOTE_MOBILE_ATTACHED_ACTIVE_STATUS_PATCHED_PATTERN =
@@ -284,16 +254,10 @@ index b2b33aae..d3aaab57 100644
 +  }
 +  return null;
 +}
-
--// Mobile-started turns on the local host have no stream role yet; report them
--// as active from the runtime status instead of "needs resume"/"read-only".
++
 +// A mobile-started turn can be active before this desktop attaches its history.
 +// Preserve inactive/read-only/resume states, and the previous follower contract.
- function applyLinuxRemoteMobileActiveStatusPatch(source) {
--  const markers = source.split(REMOTE_MOBILE_ACTIVE_STATUS_MARKER).length - 1;
--  const matches = [...source.matchAll(REMOTE_MOBILE_ACTIVE_STATUS_PATTERN)];
--  const historyMatches = [...source.matchAll(REMOTE_MOBILE_HISTORY_STATUS_PATTERN)];
--  if (markers === 0 && matches.length === 0 && historyMatches.length === 1) {
++function applyLinuxRemoteMobileActiveStatusPatch(source) {
 +  const contract = remoteMobileActiveStatusContract(source);
 +  if (contract == null) {
 +    console.warn("WARN: Could not find unique active-status renderer - skipping remote mobile active-status patch");
@@ -301,20 +265,15 @@ index b2b33aae..d3aaab57 100644
 +  }
 +  if (contract.patched) return source;
 +  if (contract.historyAttached) {
-     return source.replace(
-       REMOTE_MOBILE_HISTORY_STATUS_PATTERN,
-       `function({latestTurnStatus:$1,resumeState:$2,historyAttached:$3,threadRuntimeStatus:$4}){/*${REMOTE_MOBILE_ACTIVE_STATUS_MARKER}*/return $4?.type==="active"||"inProgress"===$1?"active":$3?"inactive":"needs_resume"===$2?"needs-resume":"read-only"}`,
-     );
++    return source.replace(
++      REMOTE_MOBILE_HISTORY_STATUS_PATTERN,
++      `function({latestTurnStatus:$1,resumeState:$2,historyAttached:$3,threadRuntimeStatus:$4}){/*${REMOTE_MOBILE_ACTIVE_STATUS_MARKER}*/return $4?.type==="active"||"inProgress"===$1?"active":$3?"inactive":"needs_resume"===$2?"needs-resume":"read-only"}`,
++    );
    }
--  if (markers === 1 && matches.length === 0) return source;
--  if (markers !== 0 || matches.length !== 1) {
--    console.warn("WARN: Could not find unique active-status renderer - skipping remote mobile active-status patch");
--    return source;
--  }
    return source.replace(
      REMOTE_MOBILE_ACTIVE_STATUS_PATTERN,
      `function({latestTurnStatus:$1,resumeState:$2,streamRole:$3,threadRuntimeStatus:$4}){/*${REMOTE_MOBILE_ACTIVE_STATUS_MARKER}*/return $3?.role==="follower"?"follower":$4?.type==="active"||"inProgress"===$1?"active":null==$3?"needs_resume"===$2?"needs-resume":"read-only":"inactive"}`,
-@@ -1456,7 +1591,7 @@ module.exports = [
+@@ -1493,7 +1585,7 @@
      // The remote connections settings page and the mobile setup dialog.
      id: "linux-remote-control-copy",
      phase: "webview-asset",
@@ -323,16 +282,7 @@ index b2b33aae..d3aaab57 100644
      order: 20_130,
      ciPolicy: "optional",
      missingDescription: "remote-control settings or mobile setup bundle",
-@@ -1466,7 +1601,7 @@ module.exports = [
-   {
-     id: "linux-remote-control-settings-ux",
-     phase: "webview-asset",
--    assetNeedles: ['"782640499"', '"settings.remoteConnections.refresh"'],
-+    assetNeedles: ['"782640499"'],
-     order: 20_135,
-     ciPolicy: "optional",
-     missingDescription: "remote connections settings bundle",
-@@ -1577,7 +1712,8 @@ module.exports = [
+@@ -1614,7 +1706,8 @@
    {
      id: "linux-remote-mobile-active-status",
      phase: "webview-asset",

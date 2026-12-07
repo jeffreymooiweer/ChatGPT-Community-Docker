@@ -45,12 +45,13 @@ RUN curl --fail --location --retry 3 \
     && test "$(dpkg-deb -f /tmp/chatgpt.deb Architecture)" = amd64
 
 # Exercise the real, checksum-verified app before building or publishing it.
+# The signed 26.1201 package separates renderer assets into webview.asar.
 # Extract only this data file; never run official package maintainer scripts.
 RUN mkdir -p /tmp/official-contract \
     && dpkg-deb --fsys-tarfile /tmp/chatgpt.deb \
-        | tar -x -C /tmp/official-contract ./usr/lib/chatgpt/resources/app.asar \
+        | tar -x -C /tmp/official-contract ./usr/lib/chatgpt/resources/webview.asar \
     && UPSTREAM_SOURCE=/src \
-        OFFICIAL_ASAR=/tmp/official-contract/usr/lib/chatgpt/resources/app.asar \
+        OFFICIAL_ASAR=/tmp/official-contract/usr/lib/chatgpt/resources/webview.asar \
         node --test /tmp/unraid-tests/*.test.cjs \
     && rm -rf /tmp/official-contract
 
