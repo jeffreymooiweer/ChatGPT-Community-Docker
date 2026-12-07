@@ -59,22 +59,22 @@ function loaderFixture(expression = false) {
   ].join(""), expression)]);
 }
 
-function settingsFixture(panel = true, expression = false) {
-  const modules = [factory("Catalog", [
-    'var a=n("jotai"),c=n("gates"),d=n("state"),h=n("visibility"),m=n("loader");',
-    'let f="782640499",C={otherDevices:{id:"settings.remoteConnections.tabs.accessOtherDevices",defaultMessage:"Control other devices"}},',
-    'x=(0,a.un)(null,({get:e})=>{let t="linux",n=e(d.h9),s=null!=n&&(0,h.Zi)({remoteControlConnectionsState:n,slingshotEnabled:e(c.P,m.i2)}),o=[];',
-    's&&!e(c.P,f)&&o.push(p("access-other-devices",t));return o});',
-    'function p(e,t){return e}n.d(t,{},{K0:f,V4:x})',
-  ].join(""), expression)];
-  if (panel) modules.push(factory("Panel", [
-    'var B=n("statsig"),eI=n("Catalog"),h=n("visibility"),d=n("state");',
-    'let label={id:"settings.remoteConnections.refresh",defaultMessage:"Refresh"};',
-    'function read(x,slingshot){let tN=(0,B.Zj)(eI.K0),nT=!tN,nH=null==x,',
-    'nG=nT&&(0,h.Zi)({remoteControlConnectionsState:x,slingshotEnabled:slingshot});',
-    'return{selectedConnectionsTab:"access-other-devices",showControlOtherDevices:nG}}n.d(t,{},{read})',
-  ].join(""), expression));
-  return chunk(modules);
+// The 26.1201 settings chunk has an imported tab gate and a separate panel gate.
+function settingsFixture(expression = false) {
+  return chunk([
+    factory("Catalog", [
+      'var c=n("gates"),d=n("state"),h=n("visibility"),m=n("gateIds");',
+      'function read(e){let t="linux",n=e(d.h9),s=null!=n&&(0,h.Zi)({remoteControlConnectionsState:n,slingshotEnabled:e(c.P,m.i2)}),o=[];',
+      'if(o.push(x("ssh",t)),s&&!e(c.P,m.K0)&&o.push(x("access-other-devices",t)),s&&1){o.push(x("control-this-mac",t))}return o}',
+      'function x(e,t){return e}n.d(t,{},{read})',
+    ].join(""), expression),
+    factory("Panel", [
+      'let label={id:"settings.remoteConnections.refresh",defaultMessage:"Refresh"};',
+      'function read(tT,nX,ss,ed){let nk=0,n$=!tT,nW=null==nX,n0=n$&&(nX||!1),n1=nX&&!0,t_=[],tt;',
+      'if(t_[203]!==n0||t_[204]!==n1){let e=[];n1&&e.push("control-this-mac"),n0&&e.push("access-other-devices"),e.push("ssh"),tt=e}',
+      'let tm=n$&&"access-other-devices"===ss&&ed?"devices":null,tg=n$&&"access-other-devices"===ss&&!ed?"authorize":null;return[tt,tm,tg]}n.d(t,{},{read})',
+    ].join(""), expression),
+  ]);
 }
 
 test("loader copies keep the module-local rollout binding and Linux-only behavior", () => {
@@ -139,36 +139,62 @@ test("loader contracts reject foreign bindings, duplicates, and partial patches"
   }
 });
 
+test("the current configuration fallback preserves non-Linux feature flags", () => {
+  const source = 'function enabled(e,t){if(!0===e?.["features.remote_connections"])return!0;let n=e?.features;return null==n||"object"!=typeof n||Array.isArray(n)?t:Object.getOwnPropertyDescriptor(n,"remote_connections")?.value===!0||t}';
+  const { value: patched, warnings } = captureWarnings(() => loadGate.apply(source));
+  assert.notEqual(patched, source);
+  assert.deepEqual(warnings, []);
+  assert.equal(loadGate.apply(patched), patched);
+  for (const userAgent of [undefined, "Linux", "Macintosh", "Windows"]) {
+    const context = userAgent === undefined ? {} : { navigator: { userAgent } };
+    const original = vm.runInNewContext(source + ";enabled", context);
+    const updated = vm.runInNewContext(patched + ";enabled", context);
+    for (const config of [undefined, {}, { "features.remote_connections": true }, { features: { remote_connections: true } }, { features: { remote_connections: false } }]) {
+      for (const fallback of [false, true]) assert.equal(updated(config, fallback), userAgent === "Linux" || original(config, fallback));
+    }
+  }
+  const duplicate = source + source.replace("function enabled(", "function duplicate(");
+  const rejected = captureWarnings(() => loadGate.apply(duplicate));
+  assert.equal(rejected.value, duplicate);
+  assert.ok(rejected.warnings.length > 0);
+});
+
 test("settings page and search retain account restrictions and non-Linux hide gates", () => {
-  for (const panel of [false, true]) {
-    for (const expression of [false, true, "function"]) {
-      const source = settingsFixture(panel, expression);
-      assert.ok(settings.assetNeedles.every((needle) => source.includes(needle)));
-      const { value: patched, warnings } = captureWarnings(() => settings.apply(source));
-      assert.notEqual(patched, source);
-      assert.deepEqual(warnings, []);
-      assert.equal(patchBreaksJavaScriptSyntax(source, patched), false);
-      assert.deepEqual(captureWarnings(() => settings.apply(patched)), { value: patched, warnings: [] });
-      assert.equal(patched.split("codexLinuxRemoteControlOutboundTabGate").length - 1, panel ? 2 : 1);
-      for (const userAgent of [undefined, "Linux", "Macintosh", "Windows"]) {
-        for (const hidden of [false, true]) {
-          for (const slingshot of [false, true]) {
-            for (const available of [false, true]) {
-              for (const accessRequired of [false, true]) {
-                const state = { available, accessRequired };
-                const imports = {
-                  jotai: { un: (scope, run) => run }, gates: { P: "gate" }, state: { h9: "state" },
-                  loader: { i2: "1042620455" }, statsig: { Zj: (id) => { assert.equal(id, "782640499"); return hidden; } },
-                  visibility: { Zi: ({ remoteControlConnectionsState: value, slingshotEnabled }) =>
-                    slingshotEnabled && (value?.available ?? true) && value?.accessRequired !== true },
-                };
-                const load = loadChunk(patched, imports, userAgent);
-                const actual = load("Catalog").V4({ get: (atom, id) => atom === "state" ? state : id === "782640499" ? hidden : slingshot });
-                const allowed = available && !accessRequired && slingshot;
-                const expected = allowed && (userAgent === "Linux" || !hidden);
-                assert.deepEqual(Array.from(actual), expected ? ["access-other-devices"] : []);
-                if (panel) assert.equal(load("Panel").read(state, slingshot).showControlOtherDevices, expected);
-                assert.equal(load("Catalog").K0, "782640499");
+  for (const expression of [false, true, "function"]) {
+    const source = settingsFixture(expression);
+    assert.ok(settings.assetNeedles.every((needle) => source.includes(needle)));
+    const { value: patched, warnings } = captureWarnings(() => settings.apply(source));
+    assert.notEqual(patched, source);
+    assert.deepEqual(warnings, []);
+    assert.equal(patchBreaksJavaScriptSyntax(source, patched), false);
+    assert.deepEqual(captureWarnings(() => settings.apply(patched)), { value: patched, warnings: [] });
+    assert.equal(patched.split("codexLinuxRemoteControlOutboundTabGate").length - 1, 1);
+    assert.equal(patched.split("codexLinuxRemoteControlOutboundSettingsGate").length - 1, 1);
+    for (const userAgent of [undefined, "Linux", "Macintosh", "Windows"]) {
+      for (const hidden of [false, true]) {
+        for (const slingshot of [false, true]) {
+          for (const available of [false, true]) {
+            for (const accessRequired of [false, true]) {
+              const state = { available, accessRequired };
+              const imports = {
+                gates: { P: "gate" }, state: { h9: "state" },
+                gateIds: { i2: "1042620455", K0: "782640499" },
+                visibility: { Zi: ({ remoteControlConnectionsState: value, slingshotEnabled }) =>
+                  slingshotEnabled && (value?.available ?? true) && value?.accessRequired !== true },
+              };
+              const load = loadChunk(patched, imports, userAgent);
+              const actual = load("Catalog").read((atom, id) => atom === "state" ? state : id === "782640499" ? hidden : slingshot);
+              const allowed = available && !accessRequired && slingshot;
+              const outbound = userAgent === "Linux" || !hidden;
+              assert.equal(actual.includes("access-other-devices"), allowed && outbound);
+              for (const authorized of [false, true]) {
+                const [tabs, devices, authorization] = load("Panel").read(hidden, allowed, "access-other-devices", authorized);
+                assert.equal(tabs.includes("access-other-devices"), allowed && outbound);
+                assert.equal(devices, outbound && authorized ? "devices" : null);
+                assert.equal(authorization, outbound && !authorized ? "authorize" : null);
+                const [, otherDevices, otherAuthorization] = load("Panel").read(hidden, allowed, "ssh", authorized);
+                assert.equal(otherDevices, null);
+                assert.equal(otherAuthorization, null);
               }
             }
           }
@@ -179,26 +205,26 @@ test("settings page and search retain account restrictions and non-Linux hide ga
 });
 
 test("settings contracts reject missing, foreign, duplicate, and partially patched consumers", () => {
-  const source = settingsFixture(true, true);
+  const source = settingsFixture(true);
   const patched = settings.apply(source);
-  const marker = '/*codexLinuxRemoteControlOutboundTabGate*/(typeof navigator!=`undefined`&&navigator.userAgent.includes(`Linux`)||';
   for (const candidate of [
     source + source,
-    source + 'var oldHidden=(0,oldGates.read)("782640499"),oldVisible=!oldHidden,oldNull=null==oldValue;',
-    source.replace('s&&!e(c.P,f)', 's&&e(c.P,f)'),
+    source.replace('s&&!e(c.P,m.K0)', 's&&e(c.P,m.K0)'),
     source.replace('remoteControlConnectionsState:n', 'remoteControlConnectionsState:foreign'),
-    source.replace('eI=n("Catalog")', 'eI=n("Unrelated")'),
-    source.replace('K0:f', 'Changed:f'),
-    source.replace('nT=!tN', 'nT=tN'),
-    source.replace('showControlOtherDevices:nG', 'changedVisibility:nG'),
-    source.replace('tN=(0,B.Zj)(eI.K0)', 'duplicate=(0,B.Zj)(eI.K0),tN=(0,B.Zj)(eI.K0)'),
+    source.replace('s&&!e(c.P,m.K0)', 's&&!e(c.P,foreign.K0)'),
+    source.replace('n$=!tT', 'n$=tT'),
+    source.replace('n0=n$&&(nX||!1)', 'n0=nX'),
+    source.replace('n0&&e.push("access-other-devices")', 'e.push("access-other-devices")'),
+    source.replace('&&!ed?"authorize"', '&&ed?"authorize"'),
+    source.replace(',tg=n$&&"access-other-devices"===ss&&!ed?"authorize":null', ',tg=null'),
     source + '/*codexLinuxRemoteControlOutboundTabGate*/',
-    patched.replace(`${marker}!tN)`, '!tN'),
+    patched.replace('/*codexLinuxRemoteControlOutboundSettingsGate*/', ''),
+    patched.replace('navigator.userAgent.includes("Linux")', 'navigator.userAgent.includes("Windows")'),
   ]) {
     assert.notEqual(candidate, source);
     const { value, warnings } = captureWarnings(() => settings.apply(candidate));
     assert.equal(value, candidate);
-    assert.match(warnings.join("\n"), /complete remote-control outbound tab contracts/);
+    assert.match(warnings.join("\n"), /complete remote-control outbound settings contracts/);
   }
 });
 
