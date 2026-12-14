@@ -52,33 +52,26 @@ function loadChunk(source, imports, userAgent) {
   return load;
 }
 
+// Current signed bundles use the shared configuration resolver and tab
+// selector. Exercise their actual owner shapes, not retired separate gates.
 function loaderFixture(expression = false) {
   return chunk([factory("Loader", [
-    'var s=n("statsig");let p="1042620455",v={key:"features.remote_connections"};',
-    'n.d(t,{},{i2:p,mC:function(){return(0,s.Zj)(p)}})',
+    'var s=n("statsig");let d="unrelated-hook";',
+    'function state(n,get,r){let i=get(s.JW,"4114442250");return!function(e,t){if(!0===e?.["features.remote_connections"])return!0;let n=e?.features;return null==n||"object"!=typeof n||Array.isArray(n)?t:Object.getOwnPropertyDescriptor(n,"remote_connections")?.value===!0||t}(n?.config,i)?r?"loading":"disabled":"enabled"}',
+    'n.d(t,{},{gi:state,i2:d,mC:function(){return(0,s.Zj)(d)}})',
   ].join(""), expression)]);
 }
 
-// The 26.1201 settings chunk has an imported tab gate and a separate panel gate.
 function settingsFixture(expression = false) {
-  return chunk([
-    factory("Catalog", [
-      'var c=n("gates"),d=n("state"),h=n("visibility"),m=n("gateIds");',
-      'function read(e){let t="linux",n=e(d.h9),s=null!=n&&(0,h.Zi)({remoteControlConnectionsState:n,slingshotEnabled:e(c.P,m.i2)}),o=[];',
-      'if(o.push(x("ssh",t)),s&&!e(c.P,m.K0)&&o.push(x("access-other-devices",t)),s&&1){o.push(x("control-this-mac",t))}return o}',
-      'function x(e,t){return e}n.d(t,{},{read})',
-    ].join(""), expression),
-    factory("Panel", [
-      'let label={id:"settings.remoteConnections.refresh",defaultMessage:"Refresh"};',
-      'function read(tT,nX,ss,ed){let nk=0,n$=!tT,nW=null==nX,n0=n$&&(nX||!1),n1=nX&&!0,t_=[],tt;',
-      'if(t_[203]!==n0||t_[204]!==n1){let e=[];n1&&e.push("control-this-mac"),n0&&e.push("access-other-devices"),e.push("ssh"),tt=e}',
-      'let tm=n$&&"access-other-devices"===ss&&ed?"devices":null,tg=n$&&"access-other-devices"===ss&&!ed?"authorize":null;return[tt,tm,tg]}n.d(t,{},{read})',
-    ].join(""), expression),
-  ]);
+  return chunk([factory("Catalog", [
+    'var u=n("gateIds"),d=n("state"),r=n("page"),c=n("sidebar"),m=n("visibility");',
+    'function Uo(e,{get:t}){let n="enabled"===t(u.gi),s=n&&(0,m.Z)({remoteControlConnectionsState:t(d.h9),slingshotEnabled:t(r.JW,u.i2)}),o="page"===e?r.JW:c.P,a=[];return s&&a.push("control-this-mac"),(s||0)&&!t(o,u.K0)&&a.push("access-other-devices"),n&&a.push("ssh"),a}',
+    'function panel(tab,authorized){return tab==="access-other-devices"?(authorized?"devices":"authorize"):null}',
+    'n.d(t,{},{read:Uo,panel})',
+  ].join(""), expression)]);
 }
 
-test("loader copies keep the module-local rollout binding and Linux-only behavior", () => {
-  assert.equal(loadGate.assetMatch, undefined, "Every copied loader module must be selected");
+test("loader copies use the configuration owner and keep unrelated hooks unchanged", () => {
   for (const expression of [false, true, "function"]) {
     const source = loaderFixture(expression);
     assert.ok(loadGate.assetNeedles.every((needle) => source.includes(needle)));
@@ -90,47 +83,55 @@ test("loader copies keep the module-local rollout binding and Linux-only behavio
     for (const userAgent of [undefined, "X11; Linux x86_64", "Macintosh", "Windows"]) {
       for (const enabled of [false, true]) {
         const calls = [];
-        const module = loadChunk(patched, { statsig: { Zj: (id) => { calls.push(id); return enabled; } } }, userAgent)("Loader");
+        const module = loadChunk(patched, { statsig: { JW: "rollout", Zj: (id) => { calls.push(id); return enabled; } } }, userAgent)("Loader");
         const linux = userAgent?.includes("Linux") ?? false;
-        assert.equal(module.mC(), linux || enabled);
-        assert.equal(module.i2, "1042620455");
-        assert.deepEqual(calls, linux ? [] : ["1042620455"]);
+        assert.equal(module.mC(), enabled, "unrelated Statsig hook must remain unchanged");
+        assert.equal(module.i2, "unrelated-hook");
+        assert.deepEqual(calls, ["unrelated-hook"]);
+        for (const loading of [false, true]) {
+          const get = (atom, gate) => {
+            assert.equal(atom, "rollout");
+            assert.equal(gate, "4114442250");
+            return enabled;
+          };
+          assert.equal(module.gi(undefined, get, loading), linux || enabled ? "enabled" : loading ? "loading" : "disabled");
+        }
       }
     }
   }
 });
 
-test("inline loader contracts stay idempotent and reject duplicate owners", () => {
-  const source = 'function loader(){return(0,flags.read)("1042620455")}';
-  const { value: patched, warnings } = captureWarnings(() => loadGate.apply(source));
-  assert.notEqual(patched, source);
-  assert.deepEqual(warnings, []);
-  assert.deepEqual(captureWarnings(() => loadGate.apply(patched)), { value: patched, warnings: [] });
-  const duplicate = source + source;
-  const rejected = captureWarnings(() => loadGate.apply(duplicate));
-  assert.equal(rejected.value, duplicate);
-  assert.match(rejected.warnings.join("\n"), /unique remote-control loader rollout gate/);
+test("configuration fallback preserves non-Linux feature flags and loading state", () => {
+  const source = loaderFixture();
+  const patched = loadGate.apply(source);
+  for (const userAgent of [undefined, "Linux", "Macintosh", "Windows"]) {
+    const imports = { statsig: { JW: "rollout", Zj: () => false } };
+    const original = loadChunk(source, imports, userAgent)("Loader");
+    const updated = loadChunk(patched, imports, userAgent)("Loader");
+    for (const config of [undefined, {}, { "features.remote_connections": true }, { features: { remote_connections: true } }, { features: { remote_connections: false } }, { features: [] }]) {
+      for (const fallback of [false, true]) for (const loading of [false, true]) {
+        const input = { config };
+        const get = () => fallback;
+        assert.equal(updated.gi(input, get, loading), userAgent === "Linux" ? "enabled" : original.gi(input, get, loading));
+      }
+    }
+  }
 });
 
-test("loader contracts reject foreign bindings, duplicates, and partial patches", () => {
+test("loader rejects unrelated, duplicate, malformed and partially patched owners", () => {
   const source = loaderFixture(true);
   const patched = loadGate.apply(source);
-  const legacy = 'function legacyGate(){return(0,old.Zj)("1042620455")}';
+  assert.notEqual(patched, source);
   for (const candidate of [
     source + source,
-    source + legacy,
-    source + 'let duplicateGate="1042620455";' + legacy,
-    patched + legacy,
-    source + loadGate.apply(legacy),
-    source.replace('Loader:(function(e,t,n){', 'Loader:(function(e,t){'),
-    source.replace('(0,s.Zj)(p)', '(0,s.Zj)(other)'),
-    source.replace('var s=n("statsig")', 'var unrelated=n("statsig")'),
-    source.replace('let p="1042620455",', 'let p="another-gate",'),
+    'function legacyGate(){return(0,old.Zj)("1042620455")}',
+    source.replace('"4114442250"', '"another-gate"'),
     source.replace('"features.remote_connections"', '"unrelated-feature"'),
-    source.replace('mC:function(){return(0,s.Zj)(p)}', 'mC:function(){return(0,s.Zj)(p)},second:function(){return(0,s.Zj)(p)}'),
+    source.replace('}(n?.config,i)', '}(n?.config,foreign)'),
+    source.replace('?"loading":"disabled":"enabled"', '?"loading":"disabled":"unavailable"'),
     source + '/*codexLinuxRemoteControlLoadGateEnabled*/',
-    patched.replace('codexLinuxRemoteControlLoadGateEnabled()||', ''),
-    patched.replace(';function codexLinuxRemoteControlLoadGateEnabled(){return"undefined"!=typeof navigator&&navigator.userAgent.includes("Linux")}', ''),
+    patched.replace('if(typeof navigator!="undefined"&&navigator.userAgent.includes("Linux"))return!0;', ''),
+    patched.replace('navigator.userAgent.includes("Linux")', 'navigator.userAgent.includes("Windows")'),
   ]) {
     assert.notEqual(candidate, source);
     const { value, warnings } = captureWarnings(() => loadGate.apply(candidate));
@@ -139,27 +140,7 @@ test("loader contracts reject foreign bindings, duplicates, and partial patches"
   }
 });
 
-test("the current configuration fallback preserves non-Linux feature flags", () => {
-  const source = 'function enabled(e,t){if(!0===e?.["features.remote_connections"])return!0;let n=e?.features;return null==n||"object"!=typeof n||Array.isArray(n)?t:Object.getOwnPropertyDescriptor(n,"remote_connections")?.value===!0||t}';
-  const { value: patched, warnings } = captureWarnings(() => loadGate.apply(source));
-  assert.notEqual(patched, source);
-  assert.deepEqual(warnings, []);
-  assert.equal(loadGate.apply(patched), patched);
-  for (const userAgent of [undefined, "Linux", "Macintosh", "Windows"]) {
-    const context = userAgent === undefined ? {} : { navigator: { userAgent } };
-    const original = vm.runInNewContext(source + ";enabled", context);
-    const updated = vm.runInNewContext(patched + ";enabled", context);
-    for (const config of [undefined, {}, { "features.remote_connections": true }, { features: { remote_connections: true } }, { features: { remote_connections: false } }]) {
-      for (const fallback of [false, true]) assert.equal(updated(config, fallback), userAgent === "Linux" || original(config, fallback));
-    }
-  }
-  const duplicate = source + source.replace("function enabled(", "function duplicate(");
-  const rejected = captureWarnings(() => loadGate.apply(duplicate));
-  assert.equal(rejected.value, duplicate);
-  assert.ok(rejected.warnings.length > 0);
-});
-
-test("settings page and search retain account restrictions and non-Linux hide gates", () => {
+test("shared page and sidebar selector retains account restrictions and non-Linux hide gates", () => {
   for (const expression of [false, true, "function"]) {
     const source = settingsFixture(expression);
     assert.ok(settings.assetNeedles.every((needle) => source.includes(needle)));
@@ -169,32 +150,35 @@ test("settings page and search retain account restrictions and non-Linux hide ga
     assert.equal(patchBreaksJavaScriptSyntax(source, patched), false);
     assert.deepEqual(captureWarnings(() => settings.apply(patched)), { value: patched, warnings: [] });
     assert.equal(patched.split("codexLinuxRemoteControlOutboundTabGate").length - 1, 1);
-    assert.equal(patched.split("codexLinuxRemoteControlOutboundSettingsGate").length - 1, 1);
+    // The upstream selector is now shared. Only its hide predicate changes;
+    // authorization and unrelated SSH settings must remain byte-identical.
+    assert.equal(patched.replace('(/*codexLinuxRemoteControlOutboundTabGate*/(typeof navigator!="undefined"&&navigator.userAgent.includes("Linux"))||!t(o,u.K0))', '!t(o,u.K0)'), source);
     for (const userAgent of [undefined, "Linux", "Macintosh", "Windows"]) {
-      for (const hidden of [false, true]) {
-        for (const slingshot of [false, true]) {
-          for (const available of [false, true]) {
-            for (const accessRequired of [false, true]) {
-              const state = { available, accessRequired };
-              const imports = {
-                gates: { P: "gate" }, state: { h9: "state" },
-                gateIds: { i2: "1042620455", K0: "782640499" },
-                visibility: { Zi: ({ remoteControlConnectionsState: value, slingshotEnabled }) =>
-                  slingshotEnabled && (value?.available ?? true) && value?.accessRequired !== true },
-              };
-              const load = loadChunk(patched, imports, userAgent);
-              const actual = load("Catalog").read((atom, id) => atom === "state" ? state : id === "782640499" ? hidden : slingshot);
-              const allowed = available && !accessRequired && slingshot;
+      for (const enabled of ["enabled", "disabled", "loading"]) {
+        for (const hidden of [false, true]) for (const slingshot of [false, true]) {
+          for (const available of [false, true]) for (const accessRequired of [false, true]) {
+            const state = { available, accessRequired };
+            const imports = {
+              gateIds: { gi: "enabled", i2: "slingshot", K0: "hide" },
+              state: { h9: "state" }, page: { JW: "page" }, sidebar: { P: "sidebar" },
+              visibility: { Z: ({ remoteControlConnectionsState: value, slingshotEnabled }) =>
+                slingshotEnabled && (value?.available ?? true) && value?.accessRequired !== true },
+            };
+            const { read, panel } = loadChunk(patched, imports, userAgent)("Catalog");
+            for (const owner of ["page", "sidebar"]) {
+              const actual = read(owner, { get: (atom, gate) => {
+                if (gate === "hide") { assert.equal(atom, owner); return hidden; }
+                if (gate === "slingshot") return slingshot;
+                return atom === "state" ? state : enabled;
+              } });
+              const allowed = enabled === "enabled" && available && !accessRequired && slingshot;
               const outbound = userAgent === "Linux" || !hidden;
+              assert.equal(actual.includes("control-this-mac"), allowed);
               assert.equal(actual.includes("access-other-devices"), allowed && outbound);
+              assert.equal(actual.includes("ssh"), enabled === "enabled");
               for (const authorized of [false, true]) {
-                const [tabs, devices, authorization] = load("Panel").read(hidden, allowed, "access-other-devices", authorized);
-                assert.equal(tabs.includes("access-other-devices"), allowed && outbound);
-                assert.equal(devices, outbound && authorized ? "devices" : null);
-                assert.equal(authorization, outbound && !authorized ? "authorize" : null);
-                const [, otherDevices, otherAuthorization] = load("Panel").read(hidden, allowed, "ssh", authorized);
-                assert.equal(otherDevices, null);
-                assert.equal(otherAuthorization, null);
+                assert.equal(panel("access-other-devices", authorized), authorized ? "devices" : "authorize");
+                assert.equal(panel("ssh", authorized), null);
               }
             }
           }
@@ -204,27 +188,25 @@ test("settings page and search retain account restrictions and non-Linux hide ga
   }
 });
 
-test("settings contracts reject missing, foreign, duplicate, and partially patched consumers", () => {
+test("shared selector rejects missing, foreign, duplicate, and partially patched contracts", () => {
   const source = settingsFixture(true);
   const patched = settings.apply(source);
+  assert.notEqual(patched, source);
   for (const candidate of [
     source + source,
-    source.replace('s&&!e(c.P,m.K0)', 's&&e(c.P,m.K0)'),
-    source.replace('remoteControlConnectionsState:n', 'remoteControlConnectionsState:foreign'),
-    source.replace('s&&!e(c.P,m.K0)', 's&&!e(c.P,foreign.K0)'),
-    source.replace('n$=!tT', 'n$=tT'),
-    source.replace('n0=n$&&(nX||!1)', 'n0=nX'),
-    source.replace('n0&&e.push("access-other-devices")', 'e.push("access-other-devices")'),
-    source.replace('&&!ed?"authorize"', '&&ed?"authorize"'),
-    source.replace(',tg=n$&&"access-other-devices"===ss&&!ed?"authorize":null', ',tg=null'),
+    source.replace('!t(o,u.K0)', 't(o,u.K0)'),
+    source.replace('remoteControlConnectionsState:', 'foreignState:'),
+    source.replace('!t(o,u.K0)', '!t(o,foreign.K0)'),
+    source.replace('(s||0)&&!t(o,u.K0)', '!t(o,u.K0)'),
+    source.replace('s&&a.push("control-this-mac")', 'a.push("control-this-mac")'),
     source + '/*codexLinuxRemoteControlOutboundTabGate*/',
-    patched.replace('/*codexLinuxRemoteControlOutboundSettingsGate*/', ''),
+    patched.replace('/*codexLinuxRemoteControlOutboundTabGate*/', ''),
     patched.replace('navigator.userAgent.includes("Linux")', 'navigator.userAgent.includes("Windows")'),
   ]) {
     assert.notEqual(candidate, source);
     const { value, warnings } = captureWarnings(() => settings.apply(candidate));
     assert.equal(value, candidate);
-    assert.match(warnings.join("\n"), /complete remote-control outbound settings contracts/);
+    assert.match(warnings.join("\n"), /unique remote-control outbound tab gate/);
   }
 });
 
