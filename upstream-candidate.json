@@ -1,9 +1,9 @@
 {
   "base_sha": "e90550fc44eed1300779832f9face8c2b8a85035",
-  "generation": "49556835698",
-  "official_path": "pool/main/c/chatgpt/chatgpt_26.1212.32238_amd64.deb",
-  "official_sha256": "890df54dcb3858906bd39d70e15df2af31b75ec0f0d913cedc350cb4f4f8d3eb",
-  "official_version": "26.1212.32238",
+  "generation": "49754801271",
+  "official_path": "pool/main/c/chatgpt/chatgpt_26.1212.42035_amd64.deb",
+  "official_sha256": "fd244a5d0ca4da1b451b78ef310871e44960d15e5c05b4ba12a6adfc081c964f",
+  "official_version": "26.1212.42035",
   "source_tree": "bc328be88f4753f25a700bfd5f4da9987f6a781092effc1216dbb77beaccc476",
-  "wrapper_sha": "93d0eba3f0d212af44c0f7334d092b4125a2d870"
+  "wrapper_sha": "9c7bb8243d357babef16f6a2e99ee2c0dd0bcafc"
 }
