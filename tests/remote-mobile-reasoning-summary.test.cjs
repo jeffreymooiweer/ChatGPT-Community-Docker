@@ -13,46 +13,27 @@ const descriptors = require(path.join(upstream, "linux-features/remote-mobile-co
 const descriptor = descriptors.find((p) => p.id === "linux-remote-mobile-reasoning-summary-none");
 assert.ok(descriptor && typeof descriptor.apply === "function", "Missing reasoning-summary patch");
 const apply = descriptor.apply;
-const rspack = Array.isArray(descriptor.assetNeedles);
-const classifier = rspack ? "(0,nP.ZJ)" : "nP";
 const marker = "codexLinuxRemoteMobileReasoningSummaryNone";
 const ownerAnchor = "Reasoning summary turn-start config resolved";
 
-// Keep executable contracts for both the recorded Vite release and the current
-// rspack release. Selection follows the descriptor API, never a generated name.
-// The expected host, permission and explicit-summary behavior is the same.
-function fixture(extra = "||s") {
-  const source = "async function arn(e,t,n,r,i,a,o){let s=n.request,D=a.latestThreadSettings,ne=a.initialParams,Fe=a.configRequirements,Re=ne?.summary??`none`;D?.summary!==void 0&&(Re=D.summary),o.reasoningSummaryOverride!=null&&(Re=o.reasoningSummaryOverride),Re=Fe==null?null:Fe.model_reasoning_summary??Re,s.summary!==void 0&&(Re=s.summary);e.logger.info(`Reasoning summary turn-start config resolved`,{safe:{summary:Re}});return{summary:Re}}" +
-    "async function start(e,t,n,r,i,a){let s=a.forceSummary;return await arn(e,t,n,r,i,a,{canUseProjectlessWorkspace:!nP(e.getHostId()),canMaterializeHostRoots:!nP(e.getHostId())&&!(s&&a.mode===`durable`),preserveWorkspaceSandboxPolicyWithDefault:nP(e.getHostId()),carryProjectlessRuntimeRoots:!nP(e.getHostId()),latestUseAppServerPermissionDefault:!0,reasoningSummaryOverride:e.getDefaultFeatureOverride(`concurrent_reasoning_summaries`)===!0" + extra + "?`detailed`:null})}";
-  if (!rspack) return source;
-  return source.replaceAll("`", '"')
-    .replaceAll("nP(e.getHostId())", "(0,nP.ZJ)(e.getHostId())")
-    .replace("o.reasoningSummaryOverride!=null", "null!=o.reasoningSummaryOverride")
-    .replace("Re=Fe==null", "Re=null==Fe")
-    .replace("s.summary!==void 0", "void 0!==s.summary")
-    .replace('e.getDefaultFeatureOverride("concurrent_reasoning_summaries")===!0',
-      '!0===e.getDefaultFeatureOverride("concurrent_reasoning_summaries")');
+// The signed 26.1209 bundle resolves implicit summaries in the turn-start
+// operation; explicit values (including null) do not enter that resolver.
+function fixture() {
+  return 'async function rsT(e,t){let n=e.observeRequest();try{return await async function({manager:e,conversationId:t,operation:n,capabilities:r,origin:i},h){' +
+    'let a=e.getConversation(t),j=a.latestThreadSettings??{},V=a.initialParams??{},e5=a.configRequirements,s={canUseProjectlessWorkspace:!(0,nP.ZJ)(e.getHostId()),canMaterializeHostRoots:!(0,nP.ZJ)(e.getHostId()),preserveWorkspaceSandboxPolicyWithDefault:(0,nP.ZJ)(e.getHostId()),carryProjectlessRuntimeRoots:!(0,nP.ZJ)(e.getHostId()),latestUseAppServerPermissionDefault:!0,reasoningSummaryOverride:!0===e.getDefaultFeatureOverride("concurrent_reasoning_summaries")||"aeon"===n.context?.threadStartKind?"detailed":null},' +
+    'e8=h.summary;if(void 0===e8){let{summary:e=V.summary??"none"}=j;e8=null==e5?null:e5.model_reasoning_summary??s.reasoningSummaryOverride??e}' +
+    'e.logger.info("Reasoning summary turn-start config resolved",{safe:{summary:e8}});return{summary:e8,options:s}}(t,t.operation.request)}catch(e){throw e}}' +
+    'function rsK(e){let d=new Map;return(c,p)=>{let _={manager:e,conversationId:c,operation:p,turnStarts:d,capabilities:{}};return rsT(e,_)}}';
 }
 
-const callerInsertion = rspack
-  ? 'codexLinuxRemoteMobileHost:(0,nP.ZJ)(e.getHostId())&&"durable"===a.mode,'
-  : "codexLinuxRemoteMobileHost:nP(e.getHostId())&&a.mode===`durable`,";
-const resolverInsertion = rspack
-  ? '/*' + marker + '*/navigator.userAgent.includes("Linux")&&o.codexLinuxRemoteMobileHost&&void 0===s.summary&&(Re="none");'
-  : "/*" + marker + "*/navigator.userAgent.includes(`Linux`)&&o.codexLinuxRemoteMobileHost&&s.summary===void 0&&(Re=`none`);";
+const callerInsertion = 'codexLinuxRemoteMobileHost:"local"===e.getHostId()&&"durable"===e.getConversation(c)?.mode,';
+const headerInsertion = 'codexLinuxRemoteMobileHost:codexLinuxRemoteMobileHost,';
+const resolverInsertion = '/*' + marker + '*/navigator.userAgent.includes("Linux")&&codexLinuxRemoteMobileHost&&void 0===h.summary&&(e8="none");';
+const resolver = 'e8=h.summary;if(void 0===e8){let{summary:e=V.summary??"none"}=j;e8=null==e5?null:e5.model_reasoning_summary??s.reasoningSummaryOverride??e}';
 
-// Official 26.1103 passes a context record into an anonymous resolver. Its
-// authoritative conversation mode comes from the manager, not a.mode.
-function modernFixture() {
-  return 'async function modernStart(e,t,n,r,i,a){let payload={manager:e,conversationId:t,operation:n,turnStarts:[],capabilities:r};return await async function({manager:e,conversationId:t,operation:n,capabilities:r},a){' +
-    'let h=n.request,Q=a.initialParams,H=a.latestThreadSettings,eV=a.configRequirements,s={canUseProjectlessWorkspace:!(0,nP.ZJ)(e.getHostId()),canMaterializeHostRoots:!(0,nP.ZJ)(e.getHostId())&&!(a.forceSummary&&a.mode==="durable"),preserveWorkspaceSandboxPolicyWithDefault:(0,nP.ZJ)(e.getHostId()),carryProjectlessRuntimeRoots:!(0,nP.ZJ)(e.getHostId()),latestUseAppServerPermissionDefault:!0,reasoningSummaryOverride:!0===e.getDefaultFeatureOverride("concurrent_reasoning_summaries")||a.forceSummary?"detailed":null},eZ=Q?.summary??"none";' +
-    'H?.summary!==void 0&&(eZ=H.summary),null!=s.reasoningSummaryOverride&&(eZ=s.reasoningSummaryOverride),eZ=null==eV?null:eV.model_reasoning_summary??eZ,void 0!==h.summary&&(eZ=h.summary);e.logger.info("Reasoning summary turn-start config resolved",{safe:{summary:eZ}});return{summary:eZ,options:s}}(payload,a)}';
+function retiredFixture() {
+  return fixture().replace(resolver, 'e8=V?.summary??"none";j?.summary!==void 0&&(e8=j.summary),null!=s.reasoningSummaryOverride&&(e8=s.reasoningSummaryOverride),e8=null==e5?null:e5.model_reasoning_summary??e8,void 0!==h.summary&&(e8=h.summary);');
 }
-
-const modernCallerInsertion = 'codexLinuxRemoteMobileHost:"local"===e.getHostId()&&"durable"===e.getConversation(t)?.mode,';
-const modernHeaderInsertion = 'codexLinuxRemoteMobileHost:codexLinuxRemoteMobileHost,';
-const modernResolverInsertion = '/*' + marker + '*/navigator.userAgent.includes("Linux")&&codexLinuxRemoteMobileHost&&void 0===h.summary&&(eZ="none");';
-
 
 function patchQuietly(source) {
   const warn = console.warn;
@@ -65,114 +46,53 @@ function patchQuietly(source) {
   }
 }
 
-test("current caller patches exactly once and remains idempotent", () => {
+function loadStarter(source, platform) {
+  return vm.runInNewContext(source + ";rsK", {
+    navigator: { userAgent: platform },
+    nP: { ZJ: (host) => host === "local" },
+  });
+}
+
+test("current resolver and caller patch exactly once and remain idempotent", () => {
   const source = fixture();
   const { result, warnings } = patchQuietly(source);
   assert.notEqual(result, source);
   assert.deepEqual(warnings, []);
   assert.equal(result.split(marker).length - 1, 1);
-  assert.equal(apply(result), result);
-  // The patch only inserts two fragments; the original caller options,
-  // feature override, and permission expressions remain byte-identical.
-  const stripped = result.replace(callerInsertion, "").replace(resolverInsertion, "");
-  assert.equal(stripped, source);
+  assert.deepEqual(patchQuietly(result), { result, warnings: [] });
+  assert.doesNotThrow(() => new vm.Script(result));
+  // The only edits are the host flag and implicit-summary override;
+  // the original security options, explicit requests and config remain intact.
+  assert.equal(result.replace(callerInsertion, "").replace(headerInsertion, "")
+    .replace(resolverInsertion, ""), source);
 });
 
 test("summary override only affects implicit Linux local durable turns", async () => {
   const source = fixture();
   const patched = apply(source);
+  assert.notEqual(patched, source);
   for (const platform of ["Linux", "Windows", "Macintosh"]) {
-    const context = { navigator: { userAgent: platform }, nP: rspack ? { ZJ: (id) => id === "local" } : (id) => id === "local" };
-    const original = vm.runInNewContext(source + ";start", context);
-    const updated = vm.runInNewContext(patched + ";start", context);
-    for (const host of ["local", "remote-ssh:server"]) {
-      for (const mode of ["durable", "default"]) {
-        for (const summary of [undefined, null, "concise", "detailed", "none"]) {
-          for (const force of [false, true]) {
-            for (const feature of [false, true]) {
-              const manager = { getHostId: () => host, getDefaultFeatureOverride: () => feature, logger: { info() {} } };
-              const args = [manager, "thread", { request: { summary } }, null, null,
-                { mode, forceSummary: force, initialParams: { summary: "auto" },
-                  latestThreadSettings: { summary: "auto" }, configRequirements: {} }];
-              const expected = platform === "Linux" && host === "local" && mode === "durable" && summary === undefined
-                ? "none" : (await original(...args)).summary;
-              assert.equal((await updated(...args)).summary, expected);
-            }
-          }
-        }
-      }
-    }
-  }
-});
-
-test("renamed minified identifiers are supported without filename hardcoding", () => {
-  const source = fixture().replaceAll("arn", "helperAlias").replaceAll("nP", "hostClassifier")
-    .replace("let s=a.forceSummary", "let forcedSummary=a.forceSummary")
-    .replaceAll("!(s&&", "!(forcedSummary&&").replace("||s?", "||forcedSummary?");
-  assert.notEqual(apply(source), source);
-});
-
-test("ambiguous, incomplete and unfamiliar caller contracts fail closed", () => {
-  const source = fixture();
-  const caller = source.slice(source.indexOf("async function start"));
-  const patched = apply(source);
-  const cases = [
-    source + caller.replace("start(", "duplicate("),
-    source + source,
-    source.replace("canUseProjectlessWorkspace:!" + classifier, "canUseProjectlessWorkspace:" + classifier),
-    source.replace("concurrent_reasoning_summaries", "another_feature"),
-    fixture(""), fixture("||!0"), fixture("||s||another"), fixture("&&s"),
-    source.replace(rspack ? "null!=o.reasoningSummaryOverride" : "o.reasoningSummaryOverride!=null", "o.reasoningSummaryOverride===null"),
-    patched.replace(callerInsertion, ""),
-    patched.replace(resolverInsertion, ""),
-  ];
-  for (const invalid of cases) {
-    const { result, warnings } = patchQuietly(invalid);
-    assert.equal(result, invalid);
-    assert.ok(warnings.length > 0);
-  }
-});
-
-test("modern anonymous resolver patches once and preserves caller security options", { skip: !rspack }, () => {
-  const source = modernFixture();
-  const { result, warnings } = patchQuietly(source);
-  assert.notEqual(result, source);
-  assert.deepEqual(warnings, []);
-  assert.equal(result.split(marker).length - 1, 1);
-  assert.equal(apply(result), result);
-  assert.doesNotThrow(() => new vm.Script(result));
-  assert.equal(result.replace(modernCallerInsertion, "").replace(modernHeaderInsertion, "")
-    .replace(modernResolverInsertion, ""), source);
-});
-
-test("modern summary behavior uses the manager conversation and preserves explicit null", { skip: !rspack }, async () => {
-  const source = modernFixture();
-  const patched = apply(source);
-  for (const platform of ["Linux", "Windows", "Macintosh"]) {
-    const context = { navigator: { userAgent: platform }, nP: { ZJ: (id) => id === "local" } };
-    const original = vm.runInNewContext(source + ";modernStart", context);
-    const updated = vm.runInNewContext(patched + ";modernStart", context);
+    const original = loadStarter(source, platform);
+    const updated = loadStarter(patched, platform);
     for (const host of ["local", "remote-ssh:server", "durable"]) {
-      for (const conversation of [undefined, null, {}, { mode: "default" }, { mode: "durable" }]) {
-        for (const passedMode of ["default", "durable"]) {
-          for (const summary of [undefined, null, "concise", "detailed", "none"]) {
-            for (const force of [false, true]) {
-              for (const feature of [false, true]) {
-                for (const modelSummary of [undefined, "model"]) {
-                  const manager = { getHostId: () => host, getDefaultFeatureOverride: () => feature,
-                    getConversation: (id) => { assert.equal(id, "thread"); return conversation; },
-                    logger: { info() {} } };
-                  const args = [manager, "thread", { request: { summary } }, {}, null,
-                    { mode: passedMode, forceSummary: force, initialParams: { summary: "auto" },
-                      latestThreadSettings: { summary: "concise" }, configRequirements: { model_reasoning_summary: modelSummary } }];
-                  const before = await original(...args);
-                  const after = await updated(...args);
-                  const expected = platform === "Linux" && host === "local" && conversation?.mode === "durable" && summary === undefined
-                    ? "none" : before.summary;
-                  assert.equal(after.summary, expected,
-                    JSON.stringify({ platform, host, conversation, passedMode, summary, force, feature, modelSummary }));
-                  assert.deepEqual({ ...after.options }, { ...before.options });
-                }
+      for (const mode of [undefined, "default", "durable"]) {
+        for (const summary of [undefined, null, "concise", "detailed", "none"]) {
+          for (const aeon of [false, true]) {
+            for (const feature of [false, true]) {
+              for (const modelConfig of [undefined, {}, { model_reasoning_summary: "model" }]) {
+                const conversation = { mode, initialParams: { summary: "auto" },
+                  latestThreadSettings: { summary: "concise" }, configRequirements: modelConfig };
+                const manager = { getHostId: () => host, getDefaultFeatureOverride: () => feature,
+                  getConversation: (id) => { assert.equal(id, "thread"); return conversation; },
+                  observeRequest: () => ({}), logger: { info() {} } };
+                const operation = { request: { summary }, context: { threadStartKind: aeon ? "aeon" : "regular" } };
+                const before = await original(manager)("thread", operation);
+                const after = await updated(manager)("thread", operation);
+                const expected = platform === "Linux" && host === "local" && mode === "durable" && summary === undefined
+                  ? "none" : before.summary;
+                assert.equal(after.summary, expected,
+                  JSON.stringify({ platform, host, mode, summary, aeon, feature, modelConfig }));
+                assert.deepEqual({ ...after.options }, { ...before.options });
               }
             }
           }
@@ -182,25 +102,37 @@ test("modern summary behavior uses the manager conversation and preserves explic
   }
 });
 
-test("modern missing, duplicate and partial resolver/caller pairs fail closed", { skip: !rspack }, () => {
-  const source = modernFixture();
+test("renamed minified identifiers are supported without filename hardcoding", () => {
+  const source = fixture().replaceAll("rsT", "startAlias").replaceAll("rsK", "callerAlias")
+    .replaceAll("e8", "summaryAlias").replaceAll("e5", "modelAlias")
+    .replaceAll("nP", "hostClassifier");
+  const { result, warnings } = patchQuietly(source);
+  assert.notEqual(result, source);
+  assert.deepEqual(warnings, []);
+  assert.equal(apply(result), result);
+});
+
+test("retired, ambiguous, incomplete and unfamiliar resolver/caller contracts fail closed", () => {
+  const source = fixture();
   const patched = apply(source);
-  const duplicateCaller = 'function duplicate(e,t,n){let second={manager:e,conversationId:t,operation:n,turnStarts:[]};return second}';
-  const duplicateHeader = 'let unused=async function({manager:e,conversationId:t,operation:n,capabilities:r}){};';
+  const duplicateCaller = source.slice(source.indexOf("function rsK")).replace("rsK", "duplicate");
   for (const invalid of [
-    source.replace("turnStarts:[]", "changedTurns:[]"),
-    source.replace("operation:n,capabilities:r},a)", "operation:n,changedCapabilities:r},a)"),
+    retiredFixture(),
     source + duplicateCaller,
     source + source,
-    source.replace("{let payload=", "{" + duplicateHeader + "let payload="),
-    source.replace("eZ=null==eV?null:eV.model_reasoning_summary??eZ,", ""),
-    patched.replace(modernCallerInsertion, ""),
-    patched.replace(modernHeaderInsertion, ""),
-    patched.replace(modernResolverInsertion, ""),
+    patched + source,
+    source.replace("turnStarts:d,", ""),
+    source.replace("operation:n,capabilities:r,", "operation:n,changedCapabilities:r,"),
+    source.replace("e5.model_reasoning_summary??", ""),
+    source.replace("if(void 0===e8)", "if(null==e8)"),
+    patched.replace(callerInsertion, ""),
+    patched.replace(headerInsertion, ""),
+    patched.replace(resolverInsertion, ""),
   ]) {
+    assert.notEqual(invalid, source);
     const { result, warnings } = patchQuietly(invalid);
     assert.equal(result, invalid);
-    assert.ok(warnings.length > 0, "Incomplete or ambiguous modern pairs must report drift");
+    assert.ok(warnings.length > 0, "Incomplete or ambiguous pairs must report drift");
   }
 });
 
@@ -315,7 +247,7 @@ test("ASAR discovery still rejects missing, duplicate and incompatible owners", 
   withArchive({ "app-shared-old.js": fixture(), "async/turn.runtime.js": fixture() }, (archive) => {
     assert.throws(() => verifyArchiveOwner(archive), /found 2: app-shared-old.js, async\/turn.runtime.js/);
   });
-  withArchive({ "turn-runtime-new.js": fixture("||!0") }, (archive) => {
+  withArchive({ "turn-runtime-new.js": retiredFixture() }, (archive) => {
     assert.throws(() => verifyArchiveOwner(archive), /upstream patch rejected the summary owner/);
   });
 });

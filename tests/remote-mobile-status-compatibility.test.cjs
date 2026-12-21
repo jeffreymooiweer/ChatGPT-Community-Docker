@@ -50,11 +50,14 @@ function loadChunk(source, imports = {}) {
   return load;
 }
 
+// Match the current upstream contract: owned work is handled by the list-state
+// caller, the sidebar destructures the turn error, and pending MCP forms keep
+// their separate input and approval branches.
 function terminalFixture(expression = true) {
   return chunk([
-    factory("Terminal", 'n.d(t,{status:()=>s,read:()=>r});function s({hasInProgressOwnedWork:e,isResponseInProgress:t,latestTurnHasSystemError:n,resumeState:r,threadRuntimeStatus:i}){return e?"loading":i?.type==="systemError"?"error":i?.type==="active"?"loading":"needs_resume"===r?"idle":n?"error":!0===t?"loading":"idle"}function r(c){return s({hasInProgressOwnedWork:!1,isResponseInProgress:c?.isResponseInProgress??null,resumeState:c?.resumeState,threadRuntimeStatus:c?.threadRuntimeStatus,latestTurnHasSystemError:c?.latestTurnError!=null})}', expression),
-    factory("Sidebar", 'var s=n("Terminal");n.d(t,{read:()=>r});function r(c){return(0,s.status)({hasInProgressOwnedWork:!1,isResponseInProgress:c?.isResponseInProgress??null,resumeState:c?.resumeState,threadRuntimeStatus:c?.threadRuntimeStatus,latestTurnHasSystemError:c?.latestTurnError!=null})}', expression),
-    factory("Pending", 'var l=n("approvals");n.d(t,{read:()=>p});function m(e){return"approval"}function p({mcpServerElicitationKind:e,pendingRequestType:t,requests:n,resumeState:r,threadRuntimeStatus:i,userInputRequestId:a}){return"needs_resume"===r?i?.type==="active"&&i.activeFlags.includes("waitingOnApproval")&&(0,l.PZ)(n)?{blocking:!0,kind:"approval",source:m(t)}:i?.type==="active"&&i.activeFlags.includes("waitingOnUserInput")?{autoResolution:null,blocking:!0,kind:"input",requestId:a,source:"userInput"}:null:null}', expression),
+    factory("Terminal", 'n.d(t,{status:()=>s,read:()=>r});function s({isResponseInProgress:t,latestTurnHasSystemError:n,resumeState:r,threadRuntimeStatus:i}){return i?.type==="systemError"?"error":i?.type==="active"?"loading":"needs_resume"===r?"idle":n?"error":!0===t?"loading":"idle"}function r(c){let a=s({isResponseInProgress:c?.isResponseInProgress??null,resumeState:c?.resumeState,threadRuntimeStatus:c?.threadRuntimeStatus,latestTurnHasSystemError:c?.latestTurnError!=null});return c?.hasInProgressOwnedWork?"loading":a}', expression),
+    factory("Sidebar", 'var s=n("Terminal");n.d(t,{read:()=>r});function r(c){let{resumeState:o,isResponseInProgress:d=null,latestTurnError:x}=c??{},p=c?.threadRuntimeStatus;return(0,s.status)({isResponseInProgress:d,resumeState:o,threadRuntimeStatus:p,latestTurnHasSystemError:null!=x})}', expression),
+    factory("Pending", 'var l=n("approvals"),c=n("enum");n.d(t,{read:()=>p});function p({mcpServerElicitationKind:e,pendingRequestType:t,requests:n,resumeState:r,threadRuntimeStatus:i,userInputRequestId:a}){var s;if(null==n||null==r)return null;let o="mcpServerElicitation"===t&&(s=e,c.E(s,"formElicitation","openaiForm","legacyOpenAIForm"));if("needs_resume"===r){if(i?.type!=="active")return null;let{activeFlags:e}=i;return o&&e.includes("waitingOnUserInput")?d():e.includes("waitingOnApproval")&&l.PZ(n)?o?d():u():e.includes("waitingOnUserInput")?d():null}if(o||"userInput"===t)return d();return l.w(t)?u():null;function u(){return{blocking:!0,kind:"approval",source:"approval"}}function d(){return o?{autoResolution:null,blocking:!0,kind:"input",requestId:null,source:"mcp"}:{autoResolution:null,blocking:!0,kind:"input",requestId:a,source:"userInput"}}}', expression),
   ]);
 }
 
@@ -76,7 +79,7 @@ test("terminal recovery keeps pending-input helpers inside supported module fact
         : expression ? `${id}:(function(e,t,n){` : `${id}(e,t,n){`;
       assert.ok(patched.includes(prefix + '"use strict";function codexLinuxRemoteHasUserInputRequest('));
     }
-    const load = loadChunk(patched, { approvals: { PZ: () => true } });
+    const load = loadChunk(patched, { approvals: { PZ: () => true, w: () => false }, enum: { E: (value, ...allowed) => allowed.includes(value) } });
     const waiting = { resumeState: "needs_resume", threadRuntimeStatus: { type: "active", activeFlags: ["waitingOnUserInput"] } };
     for (const id of ["Terminal", "Sidebar"]) {
       assert.equal(load(id).read({ ...waiting, requests: [] }), "idle");
@@ -84,7 +87,9 @@ test("terminal recovery keeps pending-input helpers inside supported module fact
       assert.equal(load(id).read({ ...waiting, requests: [], isResponseInProgress: true }), "loading");
       assert.equal(load(id).read({ threadRuntimeStatus: { type: "systemError" }, requests: [] }), "error");
     }
+    assert.equal(load("Terminal").read({ ...waiting, requests: [], hasInProgressOwnedWork: true }), "loading");
     assert.equal(load("Pending").read({ ...waiting, requests: [] }), null);
+    assert.equal(load("Pending").read({ ...waiting, requests: [], pendingRequestType: "mcpServerElicitation", mcpServerElicitationKind: "formElicitation" }).source, "mcp");
     assert.equal(load("Pending").read({ ...waiting, requests: [{ method: "item/tool/requestUserInput" }] }).kind, "input");
     assert.equal(load("Pending").read({ ...waiting, requests: [], threadRuntimeStatus: { type: "active", activeFlags: ["waitingOnApproval"] } }).kind, "approval");
   }

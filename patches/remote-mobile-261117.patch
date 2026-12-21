@@ -1,105 +1,7 @@
 diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remote-mobile-control/patch.js
 --- a/linux-features/remote-mobile-control/patch.js
 +++ b/linux-features/remote-mobile-control/patch.js
-@@ -591,34 +591,69 @@
-   return { matched: true, changed: false };
- }
- 
--function matchesLinuxRemoteControlLoadGateContract(source) {
--  return [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)].length +
--    [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED)].length +
--    [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE)].length === 1;
--}
--
--const REMOTE_CONTROL_CONFIG_FALLBACK =
--  /function ([A-Za-z_$][\w$]*)\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\{if\(!0===\2\?\.\["features\.remote_connections"\]\)return!0;let ([A-Za-z_$][\w$]*)=\2\?\.features;return null==\4\|\|"object"!=typeof \4\|\|Array\.isArray\(\4\)\?\3:Object\.getOwnPropertyDescriptor\(\4,"remote_connections"\)\?\.value===!0\|\|\3\}/gu;
--
--function applyLinuxRemoteControlLoadGatePatch(source) {
--  const pristine = [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)];
--  const patched = [
--    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED),
--    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE),
--  ];
--  const markers = source.split(REMOTE_CONTROL_LOAD_GATE_MARKER).length - 1;
--  const configFallbacks = [...source.matchAll(REMOTE_CONTROL_CONFIG_FALLBACK)];
--  if (pristine.length === 0 && patched.length === 0 && markers === 0 && configFallbacks.length === 1) {
--    return source.replace(
--      REMOTE_CONTROL_CONFIG_FALLBACK,
--      (match) => match.replace(
--        "{if(",
--        `{if("undefined"!=typeof navigator&&navigator.userAgent.includes("Linux"))return!0;/*${REMOTE_CONTROL_LOAD_GATE_MARKER}*/if(`,
--      ),
--    );
--  }
--  if (pristine.length === 0 && patched.length === 0 && markers === 1 &&
--      source.includes('navigator.userAgent.includes("Linux"))return!0;')) return source;
-+// The signed bundle exports the loader hook beside a module-local gate ID.
-+// Every rspack copy must retain its own binding and Linux-only helper.
-+function currentRemoteControlLoadGateContract(source) {
-+  const declarations = [...source.matchAll(/(?:let|const) (?<gate>[A-Za-z_$][\w$]*)="1042620455"(?=[,;])/gu)];
-+  if (declarations.length !== 1) return null;
-+  const declaration = declarations[0];
-+  const owner = moduleFactoryAt(source, declaration.index);
-+  if (owner?.require == null) return null;
-+  const body = source.slice(owner.bodyStart, owner.end);
-+  if (!body.includes('"features.remote_connections"')) return null;
-+  const gate = escapeRegExp(declaration.groups.gate);
-+  const helper = `function ${REMOTE_CONTROL_LOAD_GATE_MARKER}(){return"undefined"!=typeof navigator&&navigator.userAgent.includes("Linux")}`;
-+  const pattern = new RegExp(
-+    `(?<prefix>${DEVICE_KEY_IDENT}:function)\\(\\)\\{return` +
-+      `(?<enabled> ${REMOTE_CONTROL_LOAD_GATE_MARKER}\\(\\)\\|\\|)?` +
-+      `\\(0,(?<hook>${DEVICE_KEY_IDENT}\\.${DEVICE_KEY_IDENT})\\)\\(${gate}\\)` +
-+      `(?<helper>;${escapeRegExp(helper)})?\\}`,
-+    "gu",
-+  );
-+  const matches = [...body.matchAll(pattern)];
-+  if (matches.length !== 1) return null;
-+  const match = matches[0];
-+  const { prefix, enabled, hook, helper: presentHelper } = match.groups;
-+  if ((enabled == null) !== (presentHelper == null)) return null;
-+  const markers = source.split(REMOTE_CONTROL_LOAD_GATE_MARKER).length - 1;
-+  if (markers !== (enabled == null ? 0 : 2)) return null;
-+  const importName = hook.split(".")[0];
-+  if (!new RegExp(`(?:var |,)${escapeRegExp(importName)}=${escapeRegExp(owner.require)}\\("[^"\\n]+"\\)`, "u").test(body)) return null;
-+  const replacement = `${prefix}(){return ${REMOTE_CONTROL_LOAD_GATE_MARKER}()||(0,${hook})(${declaration.groups.gate});${helper}}`;
-+  return { index: owner.bodyStart + match.index, length: match[0].length, replacement, patched: enabled != null };
-+}
-+
-+const REMOTE_CONTROL_CONFIG_FALLBACK =
-+  /function ([A-Za-z_$][\w$]*)\(([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\)\{if\(!0===\2\?\.\["features\.remote_connections"\]\)return!0;let ([A-Za-z_$][\w$]*)=\2\?\.features;return null==\4\|\|"object"!=typeof \4\|\|Array\.isArray\(\4\)\?\3:Object\.getOwnPropertyDescriptor\(\4,"remote_connections"\)\?\.value===!0\|\|\3\}/gu;
-+
-+function applyLinuxRemoteControlLoadGatePatch(source) {
-+  const current = currentRemoteControlLoadGateContract(source);
-+  const pristine = [...source.matchAll(REMOTE_CONTROL_LOAD_GATE_NEEDLE)];
-+  const patched = [
-+    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED),
-+    ...source.matchAll(REMOTE_CONTROL_LOAD_GATE_PATCHED_INLINE),
-+  ];
-+  const markers = source.split(REMOTE_CONTROL_LOAD_GATE_MARKER).length - 1;
-+  const configFallbacks = [...source.matchAll(REMOTE_CONTROL_CONFIG_FALLBACK)];
-+  if (pristine.length === 0 && patched.length === 0 && markers === 0 && configFallbacks.length === 1) {
-+    return source.replace(
-+      REMOTE_CONTROL_CONFIG_FALLBACK,
-+      (match) => match.replace(
-+        "{if(",
-+        `{if("undefined"!=typeof navigator&&navigator.userAgent.includes("Linux"))return!0;/*${REMOTE_CONTROL_LOAD_GATE_MARKER}*/if(`,
-+      ),
-+    );
-+  }
-+  if (pristine.length === 0 && patched.length === 0 && markers === 1 &&
-+      source.includes('navigator.userAgent.includes("Linux"))return!0;')) return source;
-+  if (/(?:let|const) [A-Za-z_$][\w$]*="1042620455"(?=[,;])/u.test(source)) {
-+    if (current == null || pristine.length !== 0 || patched.length !== 0) {
-+      console.warn("WARN: Could not find unique remote-control loader rollout gate - skipping Linux remote-control load gate patch");
-+      return source;
-+    }
-+    if (current.patched) return source;
-+    return source.slice(0, current.index) + current.replacement + source.slice(current.index + current.length);
-+  }
-   if (pristine.length === 0 && patched.length === 1 && markers === 2) return source;
-   if (pristine.length !== 1 || patched.length !== 0 || markers !== 0) {
-     console.warn("WARN: Could not find unique remote-control loader rollout gate - skipping Linux remote-control load gate patch");
-@@ -729,13 +764,17 @@
+@@ -765,13 +765,17 @@
  }
  
  function replaceLinuxRemoteControlCopy(source) {
@@ -125,49 +27,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
 +  });
    return { patched, changed };
  }
-@@ -762,13 +801,36 @@
-   return hasMarker ? patched : `/*${REMOTE_CONTROL_COPY_MARKER}*/${patched}`;
- }
- 
- function applyLinuxRemoteControlSettingsUxPatch(source) {
--  let patched = replaceLinuxRemoteControlCopy(source).patched;
--  patched = applyLinuxRemoteControlOutboundTabGatePatch(patched);
--  patched = applyLinuxRemoteControlOutboundSettingsGatePatch(patched);
--
--  return patched;
-+  const copied = replaceLinuxRemoteControlCopy(source).patched;
-+  // The current signed settings chunk contains both the imported tab-list
-+  // gate and the local panel gate. Keep their changes atomic.
-+  if (!source.includes('"access-other-devices"') || !source.includes('"settings.remoteConnections.refresh"')) {
-+    return applyLinuxRemoteControlOutboundSettingsGatePatch(applyLinuxRemoteControlOutboundTabGatePatch(copied));
-+  }
-+  const fail = () => {
-+    console.warn("WARN: Could not find complete remote-control outbound settings contracts");
-+    return source;
-+  };
-+  const tabCount = copied.split(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER).length - 1;
-+  const panelCount = copied.split(REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER).length - 1;
-+  const applyBoth = (value) => applyLinuxRemoteControlOutboundSettingsGatePatch(applyLinuxRemoteControlOutboundTabGatePatch(value));
-+  if (tabCount === 0 && panelCount === 0) {
-+    const patched = applyBoth(copied);
-+    return patched.split(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER).length === 2 &&
-+      patched.split(REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER).length === 2 ? patched : fail();
-+  }
-+  if (tabCount !== 1 || panelCount !== 1) return fail();
-+  // Reconstruct the pristine gates to validate idempotence.
-+  const tick = String.fromCharCode(96);
-+  const tabPrefix = '/*' + REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER + '*/(typeof navigator!=' + tick + 'undefined' + tick + '&&navigator.userAgent.includes(' + tick + 'Linux' + tick + ')||';
-+  const panelPrefix = '/*' + REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER + '*/(typeof navigator!="undefined"&&navigator.userAgent.includes("Linux")||';
-+  const tab = new RegExp(escapeRegExp(tabPrefix) + '(!' + DEVICE_KEY_IDENT + '\\(' + DEVICE_KEY_IDENT + '\\.' + DEVICE_KEY_IDENT + ',' + DEVICE_KEY_IDENT + '\\.' + DEVICE_KEY_IDENT + '\\))\\)', 'gu');
-+  const panel = new RegExp(escapeRegExp(panelPrefix) + '(!' + DEVICE_KEY_IDENT + ')\\)', 'gu');
-+  const pristine = copied.replace(tab, '$1').replace(panel, '$1');
-+  if (pristine.includes(REMOTE_CONTROL_OUTBOUND_TAB_GATE_MARKER) || pristine.includes(REMOTE_CONTROL_OUTBOUND_SETTINGS_GATE_MARKER)) return fail();
-+  return applyBoth(pristine) === copied ? copied : fail();
- }
- 
- // The connections settings tab list adds "Control other devices" only while
- // the remote-connections hide gate is off. The gate id is imported from the
-@@ -890,9 +952,9 @@
+@@ -872,9 +876,9 @@
    return source.slice(0, matches[0].index) + replacement + source.slice(matches[0].index + needle.length);
  }
  
@@ -180,7 +40,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
  function moduleFactoryAt(source, index) {
    const objectStart = source.indexOf("__webpack_modules__={");
    if (objectStart === -1) return null;
-@@ -905,13 +967,24 @@
+@@ -887,13 +891,24 @@
      const open = cursor + match[0].length - 1;
      const end = findMatchingBrace(source, open);
      if (end === -1) return null;
@@ -212,7 +72,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
    }
    return null;
  }
-@@ -1159,24 +1232,43 @@
+@@ -1189,24 +1204,43 @@
    /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),streamRole:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{return null==\3\?"needs_resume"===\2\?"needs-resume":"read-only":"follower"===\3\.role\?"follower":\4\?\.type==="active"\|\|"inProgress"===\1\?"active":"inactive"\}/gu;
  const REMOTE_MOBILE_HISTORY_STATUS_PATTERN =
    /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),historyAttached:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{return \3\?\4\?\.type==="active"\|\|"inProgress"===\1\?"active":"inactive":"needs_resume"===\2\?"needs-resume":"read-only"\}/gu;
@@ -273,7 +133,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
    return source.replace(
      REMOTE_MOBILE_ACTIVE_STATUS_PATTERN,
      `function({latestTurnStatus:$1,resumeState:$2,streamRole:$3,threadRuntimeStatus:$4}){/*${REMOTE_MOBILE_ACTIVE_STATUS_MARKER}*/return $3?.role==="follower"?"follower":$4?.type==="active"||"inProgress"===$1?"active":null==$3?"needs_resume"===$2?"needs-resume":"read-only":"inactive"}`,
-@@ -1493,7 +1585,7 @@
+@@ -1452,7 +1486,7 @@
      // The remote connections settings page and the mobile setup dialog.
      id: "linux-remote-control-copy",
      phase: "webview-asset",
@@ -282,7 +142,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
      order: 20_130,
      ciPolicy: "optional",
      missingDescription: "remote-control settings or mobile setup bundle",
-@@ -1614,7 +1706,8 @@
+@@ -1573,7 +1607,8 @@
    {
      id: "linux-remote-mobile-active-status",
      phase: "webview-asset",
