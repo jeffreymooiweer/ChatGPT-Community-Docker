@@ -1,7 +1,7 @@
 diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remote-mobile-control/patch.js
 --- a/linux-features/remote-mobile-control/patch.js
 +++ b/linux-features/remote-mobile-control/patch.js
-@@ -690,13 +690,17 @@
+@@ -765,13 +765,17 @@
  }
  
  function replaceLinuxRemoteControlCopy(source) {
@@ -27,7 +27,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
 +  });
    return { patched, changed };
  }
-@@ -797,9 +801,9 @@
+@@ -872,9 +876,9 @@
    return source.slice(0, matches[0].index) + replacement + source.slice(matches[0].index + needle.length);
  }
  
@@ -40,7 +40,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
  function moduleFactoryAt(source, index) {
    const objectStart = source.indexOf("__webpack_modules__={");
    if (objectStart === -1) return null;
-@@ -812,13 +816,24 @@
+@@ -887,13 +891,24 @@
      const open = cursor + match[0].length - 1;
      const end = findMatchingBrace(source, open);
      if (end === -1) return null;
@@ -72,7 +72,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
    }
    return null;
  }
-@@ -1066,24 +1081,43 @@
+@@ -1189,24 +1204,43 @@
    /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),streamRole:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{return null==\3\?"needs_resume"===\2\?"needs-resume":"read-only":"follower"===\3\.role\?"follower":\4\?\.type==="active"\|\|"inProgress"===\1\?"active":"inactive"\}/gu;
  const REMOTE_MOBILE_HISTORY_STATUS_PATTERN =
    /function\(\{latestTurnStatus:([A-Za-z_$][\w$]*),resumeState:([A-Za-z_$][\w$]*),historyAttached:([A-Za-z_$][\w$]*),threadRuntimeStatus:([A-Za-z_$][\w$]*)\}\)\{return \3\?\4\?\.type==="active"\|\|"inProgress"===\1\?"active":"inactive":"needs_resume"===\2\?"needs-resume":"read-only"\}/gu;
@@ -133,7 +133,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
    return source.replace(
      REMOTE_MOBILE_ACTIVE_STATUS_PATTERN,
      `function({latestTurnStatus:$1,resumeState:$2,streamRole:$3,threadRuntimeStatus:$4}){/*${REMOTE_MOBILE_ACTIVE_STATUS_MARKER}*/return $3?.role==="follower"?"follower":$4?.type==="active"||"inProgress"===$1?"active":null==$3?"needs_resume"===$2?"needs-resume":"read-only":"inactive"}`,
-@@ -1329,7 +1363,7 @@
+@@ -1452,7 +1486,7 @@
      // The remote connections settings page and the mobile setup dialog.
      id: "linux-remote-control-copy",
      phase: "webview-asset",
@@ -142,7 +142,7 @@ diff --git a/linux-features/remote-mobile-control/patch.js b/linux-features/remo
      order: 20_130,
      ciPolicy: "optional",
      missingDescription: "remote-control settings or mobile setup bundle",
-@@ -1450,7 +1484,8 @@
+@@ -1573,7 +1607,8 @@
    {
      id: "linux-remote-mobile-active-status",
      phase: "webview-asset",
