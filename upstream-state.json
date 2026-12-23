@@ -1,9 +1,9 @@
 {
-  "image_digest": "sha256:3faab39f9a5c10debfa7b5ccac246d49a74b63e320b69417cfc346e3bc827b70",
-  "image_tag": "build-304-21849723c517",
+  "image_digest": "sha256:536219d5b20c8b26ffd71c8f6e172b932ce1a481fafa2f76afe118b9e9f129e5",
+  "image_tag": "build-306-c9f3873fecad",
   "official_path": "pool/main/c/chatgpt/chatgpt_26.1218.51550_amd64.deb",
   "official_sha256": "cb236399f84e7c71f5507bf3c5f1bebed5e1d23e69c941ffd336899a00444201",
   "official_version": "26.1218.51550",
   "source_tree": "033b755699480b6f9f3cac76ff77311a339a5feac380aa3e4829885e46ab19f5",
-  "wrapper_sha": "48fa80e07c085cf5304cc2e2364c15187611639e"
+  "wrapper_sha": "c5f581ef6efcf090f68316aeab46fddf14c4709e"
 }
